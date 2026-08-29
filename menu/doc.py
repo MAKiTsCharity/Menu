@@ -110,13 +110,10 @@ class Menu:
         try:
             rel_path = file_path.relative_to(self.root_dir).as_posix()
             for pattern in self.ignore_patterns:
-                print(f"testing: {rel_path} {pattern}")
                 if fnmatch.fnmatch(rel_path, pattern) or fnmatch.fnmatch(file_path.name, pattern):
-                    print(f"ignoring: {rel_path} {pattern}")
                     return True
             return False
         except Exception as e:
-            print(f"EXCEPTION: {e}")
             return False
 
     def add_category(self, name: str, desc: str, example: str):
@@ -144,8 +141,8 @@ class Menu:
         doc_folder = self.docs_dir / category / name
         doc_folder.mkdir(parents=True, exist_ok=True)
 
-        self._write_text(doc_folder / "purpose", f"# Purpose\nDocumentation for {name}")
-        self._write_text(doc_folder / "summary", f"# Summary\nOverview of {name}")
+        self._write_text(doc_folder / "purpose", f"")
+        self._write_text(doc_folder / "summary", f"")
 
         with open(self.docs_json_file, 'r') as f:
             docs_list = json.load(f)
@@ -198,6 +195,59 @@ class Menu:
                     self._write_json(self.docs_json_file, docs_list)
                     break
 
+    def fill_doc(self, category: str, doc_name: str, filename: str, extension: str, content: str, sources: list):
+        """
+        Creates a physical documentation file, updates docs.json, and links the documentation to all provided files in list.json
+        """
+        try:
+            self.create_doc(category, doc_name)
+        except Exception as e:
+            print(f"ERROR: {e}")
+            pass
+
+        self.create_file(category, doc_name, filename, extension)
+
+        doc_folder = self.docs_dir / category / doc_name
+        target_file = doc_folder / f"{filename}.{extension}"
+        self._write_text(target_file, content)
+
+        if self.list_json_file.exists():
+            with open(self.list_json_file, 'r') as f:
+                list_data = json.load(f)
+
+            now_str = datetime.datetime.now().strftime("%H:%M %d/%m/%Y")
+            updated_count = 0
+
+            for path in sources:
+                clean_path = f"./{path.replace('\\', '/').lstrip('./')}"
+                found_file = False
+
+                for item in list_data:
+                    if item.get('path') == clean_path:
+                        if 'docs' not in item or not isinstance(item['docs'], list):
+                            item['docs'] = []
+                        
+                        doc_ref = {"cate":category,"name":doc_name}
+                        if doc_ref not in item['docs']:
+                            item['docs'].append(doc_ref)
+                        
+                        item['date'] = now_str
+                        found_file = True
+                        updated_count += 1
+                        break
+                
+                if not found_file:
+                    print(f"Warning: File '{path}' not found in list.json. Skipping.")
+
+            if updated_count > 0:
+                self._write_json(self.list_json_file, list_data)
+                print(f"Success: Content written to '{filename}.{extension}' and {updated_count} files updated in list.json.")
+            else:
+                print("No matching files found in list.json to update.")
+        else:
+            print("Error: list.json not found. Cannot update file tracking.")
+
+
     def _eval(self):
         """Internal method to calculate documentation score"""
         if not self.list_json_file.exists():
@@ -246,7 +296,7 @@ class Menu:
         
         print(f"\n--- SCP-100 Documentation Evaluation ---")
         print(f"Current Score: {score} / {max_score}")
-        print(f"Documentation Health: {percentage:.2f}%")
+        print(f"Documentation Freshness: {percentage:.2f}%") # get it? Cause pie
 
         PURPLE = "\033[95m"
         RED    = "\033[91m"

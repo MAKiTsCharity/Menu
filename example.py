@@ -32,6 +32,16 @@ m.evaluate()
 
 input()
 
+sources = ["menu/__init__.py","menu/doc.py"]
+content = "The hypothetical documentation of the menu module"
+
+m.fill_doc("module","menu","doc","md",content,sources)
+
+sources = ["example.py","menu/doc.py"]
+content = "The hypothetical documentation of the example system"
+
+m.fill_doc("system","example","doc","md",content,sources)
+
 m.evaluate()
 
 input()
